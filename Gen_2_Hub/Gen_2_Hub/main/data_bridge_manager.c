@@ -12,7 +12,7 @@ void bridge_mgr_ship_avg_iaq_data(IAQ_Collected_Data iaq) {
     iaq.pressure, iaq.co2, iaq.altitude,
     iaq.num_devices_included);
 
-    uart_write_bytes(UART_NUM_1, buffer, strlen(buffer));
+    uart_write_bytes(UART_NUM_0, buffer, strlen(buffer));
     
     ESP_LOGI(TAG, "Sent IAQ data");
 }
@@ -64,7 +64,7 @@ void bridge_mgr_ship_iaq_data(device_info_t* devices, int numDevices) {
     // Print the actual buffer
     ESP_LOGI(TAG, "Buffer contents: %s", buffer);
     
-    int bytes_written = uart_write_bytes(UART_NUM_1, buffer, len);
+    int bytes_written = uart_write_bytes(UART_NUM_0, buffer, len);
     ESP_LOGI(TAG, "uart_write_bytes returned: %d", bytes_written);
     free(buffer);
     
@@ -81,7 +81,7 @@ void init_uart(){
         .source_clk = UART_SCLK_DEFAULT,
     };
     // We won't use a buffer for sending data.
-    uart_driver_install(UART_NUM_1, 1024 * 2, 0, 0, NULL, 0);
-    uart_param_config(UART_NUM_1, &uart_config);
-    uart_set_pin(UART_NUM_1, 4, 5, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+    uart_driver_install(UART_NUM_0, 1024 * 2, 0, 0, NULL, 0);
+    uart_param_config(UART_NUM_0, &uart_config);
+    uart_set_pin(UART_NUM_0, 16, 17, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 }
