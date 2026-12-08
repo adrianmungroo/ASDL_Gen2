@@ -89,12 +89,9 @@ static void bind_device_clusters(uint16_t short_addr, esp_zb_ieee_addr_t ieee_ad
     bind_req.dst_endp = 16;
     esp_zb_zdo_device_bind_req(&bind_req, NULL, NULL);
     
-    ESP_LOGI(TAG, "Bindings created. Adding device to manager.");
+    ESP_LOGI(TAG, "Bindings requested.");
 
     led_flash_color(0, 0, 255);
-
-    iaq_manager_add_device(short_addr, ieee_addr);
-    ESP_LOGI(TAG, "Number of IAQ devices %d", iaq_manager_get_number_of_devices());
 }
 
 static void poll_all_sensors(uint16_t short_addr)
@@ -184,9 +181,12 @@ void keepalive_task(void *pvParameters) {
 static void data_bridge_task(void *pvParameters){
     ESP_LOGI(TAG, "Starting Data Bridge Task");
 
+    static device_info_t snapshot[MAX_DEVICES];
+
     while(1){
         //bridge_mgr_ship_avg_iaq_data(iaq_manager_get_packaged_data());    this was for averaging the data into one set
-        bridge_mgr_ship_iaq_data(iaq_manager_get_all_devices(), iaq_manager_get_number_of_devices());
+        int count = iaq_manager_snapshot(snapshot, MAX_DEVICES);
+        bridge_mgr_ship_iaq_data(snapshot, count);
         vTaskDelay(pdMS_TO_TICKS(SHIPPING_INTERVAL * 60000));
     }
 }
@@ -194,23 +194,24 @@ static void data_bridge_task(void *pvParameters){
 /*
  *  Zigbee Functions
  */
-static void zb_action_handler(esp_zb_core_action_callback_id_t callback_id, const void *message)
+static esp_err_t zb_action_handler(esp_zb_core_action_callback_id_t callback_id, const void *message)
 {    
     if(callback_id == ESP_ZB_CORE_REPORT_ATTR_CB_ID) {
         esp_zb_zcl_report_attr_message_t *report = (esp_zb_zcl_report_attr_message_t *)message;
 
         // Ignore random stray Zigbee clusters in the area
         if(
-            report->cluster != ESP_ZB_ZCL_CLUSTER_ID_TEMP_MEASUREMENT ||
-            report->cluster != ESP_ZB_ZCL_CLUSTER_ID_PRESSURE_MEASUREMENT ||
-            report->cluster != ESP_ZB_ZCL_CLUSTER_ID_TEMP_MEASUREMENT ||
-            report->cluster != ESP_ZB_ZCL_CLUSTER_ID_ANALOG_INPUT
+            report->cluster == ESP_ZB_ZCL_CLUSTER_ID_TEMP_MEASUREMENT ||
+            report->cluster == ESP_ZB_ZCL_CLUSTER_ID_PRESSURE_MEASUREMENT ||
+            report->cluster == ESP_ZB_ZCL_CLUSTER_ID_PM2_5_MEASUREMENT ||
+            report->cluster == ESP_ZB_ZCL_CLUSTER_ID_ANALOG_INPUT
         ) {
             iaq_manager_handle_incoming_report(report);
         } else {
             ESP_LOGW(TAG, "Ignoring stray Zigbee device.");
         }
     }
+    return ESP_OK;
 }
 
 void esp_zb_app_signal_handler(esp_zb_app_signal_t *signal_struct)
@@ -253,10 +254,14 @@ void esp_zb_app_signal_handler(esp_zb_app_signal_t *signal_struct)
                 connected_devices[device_count++] = dev_annce_params->device_short_addr;
             }
             
+            // Register right away using the IEEE address carried by the announcement
+            esp_zb_ieee_addr_t ieee_addr;
+            memcpy(ieee_addr, dev_annce_params->ieee_addr, sizeof(ieee_addr));
+            iaq_manager_add_device(dev_annce_params->device_short_addr, ieee_addr);
+            ESP_LOGI(TAG, "Number of IAQ devices %d", iaq_manager_get_number_of_devices());
+
             vTaskDelay(pdMS_TO_TICKS(2000));
             
-            esp_zb_ieee_addr_t ieee_addr;
-            esp_zb_ieee_address_by_short(dev_annce_params->device_short_addr, ieee_addr);
             bind_device_clusters(dev_annce_params->device_short_addr, ieee_addr);
             
             vTaskDelay(pdMS_TO_TICKS(2000));
@@ -356,6 +361,7 @@ void app_main(void)
     };
     ESP_ERROR_CHECK(esp_zb_platform_config(&config));
 
+    iaq_manager_init();
     init_uart();
     led_init();
     //lcd_init();
