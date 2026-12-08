@@ -160,8 +160,7 @@ void loop() {
 
   if(!link_ok && now - last_status >= 10000){
     last_status = now;
-    Serial.printf("No hub ping. Zigbee %s, %lu s since last contact
-",
+    Serial.printf("No hub ping. Zigbee %s, %lu s since last contact\n",
                   Zigbee.connected() ? "joined" : "not joined",
                   (millis() - (pinged ? ping_time : 0)) / 1000);
   }
