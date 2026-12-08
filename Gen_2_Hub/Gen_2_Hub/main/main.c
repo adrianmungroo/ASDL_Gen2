@@ -269,6 +269,12 @@ void esp_zb_app_signal_handler(esp_zb_app_signal_t *signal_struct)
             break;
         }
         
+        case ESP_ZB_NWK_SIGNAL_PERMIT_JOIN_STATUS:
+            // How long new devices may join. 0 means the network is closed.
+            ESP_LOGI(TAG, "Join window: %d seconds",
+                     *(uint8_t *)esp_zb_app_signal_get_params(p_sg_p));
+            break;
+
         default:
             break;
     }
