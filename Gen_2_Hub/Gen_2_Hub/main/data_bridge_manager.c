@@ -42,10 +42,15 @@ void bridge_mgr_ship_iaq_data(device_info_t* devices, int numDevices) {
     ESP_LOGI(TAG, "After START, len = %d", len);
     
     for (int i = 0; i < numDevices; i++) {
-        ESP_LOGI(TAG, "Processing device %d: short_addr=0x%04x", i, devices[i].short_addr);
+        ESP_LOGI(TAG, "Processing device %d: id=0x%04x short_addr=0x%04x", i, iaq_device_id(&devices[i]), devices[i].short_addr);
+        for (int j = 0; j < i; j++) {
+            if (iaq_device_id(&devices[j]) == iaq_device_id(&devices[i])) {
+                ESP_LOGE(TAG, "ID clash: two spokes share id 0x%04x", iaq_device_id(&devices[i]));
+            }
+        }
         
         int written = sprintf(buffer + len, "|ID:0x%04x,ACT:%s,T:%.2f,H:%.2f,PM:%.2f,P:%.2f,C:%.2f,A:%.2f",
-            devices[i].short_addr,
+            iaq_device_id(&devices[i]),
             devices[i].active ? "Y" : "N",
             devices[i].temperature,
             devices[i].humidity,

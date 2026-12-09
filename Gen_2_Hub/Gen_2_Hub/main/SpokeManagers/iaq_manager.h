@@ -30,6 +30,13 @@ typedef struct {
   int num_devices_included;
 } IAQ_Collected_Data;
 
+// Permanent spoke ID sent to the Boron: the last two bytes of the spoke's hardware (IEEE) address.
+// Unlike the short address, it never changes when the network is rebuilt. Zigbee stores the
+// address least significant byte first, so ieee_addr[1]:ieee_addr[0] is the end of the MAC.
+static inline uint16_t iaq_device_id(const device_info_t *d) {
+  return (uint16_t)(((uint16_t)d->ieee_addr[1] << 8) | d->ieee_addr[0]);
+}
+
 #define MAX_DEVICES 10
 #define TAG "IAQ_MANAGER"
 // Spokes report every 300 s. These must stay well above that.
